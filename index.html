@@ -22,6 +22,7 @@
       display: flex;
       gap: 24px;
       align-items: flex-start;
+      padding: 20px;
     }
 
     /* ===== 게임 캔버스 ===== */
@@ -33,10 +34,10 @@
 
     /* ===== 사이드 패널 ===== */
     .side-panel {
-      width: 150px;
-      display: flex;
-      flex-direction: column;
-      gap: 16px;
+      width: 380px;
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 12px;
     }
 
     .panel-box {
@@ -44,6 +45,11 @@
       border: 1px solid #334155;
       border-radius: 8px;
       padding: 12px;
+      min-width: 0;
+    }
+
+    .panel-wide {
+      grid-column: 1 / -1;
     }
 
     .panel-box h3 {
@@ -60,6 +66,116 @@
       color: #e2e8f0;
     }
 
+    .mini-canvas {
+      width: 120px;
+      height: 90px;
+      display: block;
+      margin: 0 auto;
+      background: #0f172a;
+      border: 1px solid #334155;
+    }
+
+    .small-value {
+      font-size: 16px;
+      color: #cbd5e1;
+      font-weight: bold;
+    }
+
+    .action-btn {
+      width: 100%;
+      background: #14b8a6;
+      color: #042f2e;
+      border: none;
+      padding: 8px 10px;
+      border-radius: 6px;
+      cursor: pointer;
+      font-family: 'Consolas', monospace;
+      font-weight: bold;
+    }
+
+    .action-btn:hover { background: #2dd4bf; }
+
+    .speed-row {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      font-size: 12px;
+      color: #94a3b8;
+    }
+
+    #speedControl {
+      width: 100%;
+      accent-color: #14b8a6;
+    }
+
+    .select-control {
+      display: none;
+      width: 100%;
+      background: #0f172a;
+      color: #e2e8f0;
+      border: 1px solid #334155;
+      border-radius: 6px;
+      padding: 8px;
+      font-family: 'Consolas', monospace;
+      font-size: 12px;
+    }
+
+    .mission-text {
+      font-size: 12px;
+      color: #cbd5e1;
+      line-height: 1.5;
+      min-height: 36px;
+    }
+
+    .bonus-text {
+      font-size: 13px;
+      color: #facc15;
+      min-height: 18px;
+    }
+
+    .level-hint {
+      font-size: 12px;
+      color: #94a3b8;
+      line-height: 1.5;
+      min-height: 18px;
+    }
+
+    .mission-buttons {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 6px;
+      margin-top: 8px;
+    }
+
+    .mission-btn {
+      background: #0f172a;
+      color: #cbd5e1;
+      border: 1px solid #334155;
+      border-radius: 6px;
+      padding: 7px 8px;
+      cursor: pointer;
+      font-family: 'Consolas', monospace;
+      font-size: 12px;
+      text-align: left;
+    }
+
+    .mission-btn:hover {
+      border-color: #14b8a6;
+      color: #f8fafc;
+    }
+
+    .mission-btn.active {
+      background: #14b8a6;
+      color: #042f2e;
+      border-color: #2dd4bf;
+      font-weight: bold;
+    }
+
+    .mission-btn:disabled {
+      cursor: not-allowed;
+      opacity: 0.5;
+    }
+
     /* 게임 오버 오버레이 */
     #overlay {
       display: none;
@@ -72,6 +188,7 @@
       gap: 16px;
       font-size: 24px;
       color: #f1f5f9;
+      text-align: center;
     }
 
     #overlay.show { display: flex; }
@@ -98,6 +215,22 @@
       color: #475569;
       line-height: 1.8;
     }
+
+    @media (max-width: 640px) {
+      body { align-items: flex-start; }
+
+      .game-container {
+        flex-direction: column;
+        align-items: center;
+        gap: 14px;
+      }
+
+      .side-panel {
+        width: 300px;
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+      }
+    }
   </style>
 </head>
 <body>
@@ -108,7 +241,7 @@
   <div class="canvas-wrapper">
     <canvas id="gameCanvas" width="300" height="600"></canvas>
     <div id="overlay">
-      <div>GAME OVER</div>
+      <div id="overlayText">GAME OVER</div>
       <button id="restartBtn">다시 시작</button>
     </div>
   </div>
@@ -122,16 +255,65 @@
     <div class="panel-box">
       <h3>레벨</h3>
       <div class="value" id="levelDisplay">1</div>
+      <div class="level-hint" id="nextLevelDisplay">다음 레벨: 10줄</div>
     </div>
     <div class="panel-box">
       <h3>라인</h3>
       <div class="value" id="linesDisplay">0</div>
     </div>
-    <div class="panel-box controls">
+    <div class="panel-box">
+      <h3>콤보</h3>
+      <div class="small-value" id="comboDisplay">-</div>
+      <div class="bonus-text" id="b2bDisplay"></div>
+    </div>
+    <div class="panel-box">
+      <h3>최고점수</h3>
+      <div class="small-value" id="highScoreDisplay">0</div>
+    </div>
+    <div class="panel-box panel-wide">
+      <h3>미션</h3>
+      <select id="missionSelect" class="select-control">
+        <option value="none">자유 플레이</option>
+        <option value="i-double">I 블록으로 2줄 이상</option>
+        <option value="ten-lines-60">60초 안에 10줄</option>
+        <option value="t-five">T 블록 5번 사용</option>
+        <option value="harddrop-five">하드드롭 5번 고정</option>
+      </select>
+      <div class="mission-buttons">
+        <button class="mission-btn active" type="button" data-mission="none">자유 플레이</button>
+        <button class="mission-btn" type="button" data-mission="i-double">I 블록 2줄 이상</button>
+        <button class="mission-btn" type="button" data-mission="ten-lines-60">60초 안에 10줄</button>
+        <button class="mission-btn" type="button" data-mission="t-five">T 블록 5번 사용</button>
+        <button class="mission-btn" type="button" data-mission="harddrop-five">하드드롭 5번 고정</button>
+      </div>
+      <div class="mission-text" id="missionDisplay">미션을 고르고 시작하세요.</div>
+    </div>
+    <div class="panel-box">
+      <h3>다음</h3>
+      <canvas id="nextCanvas" class="mini-canvas" width="120" height="90"></canvas>
+    </div>
+    <div class="panel-box">
+      <h3>홀드</h3>
+      <canvas id="holdCanvas" class="mini-canvas" width="120" height="90"></canvas>
+    </div>
+    <div class="panel-box speed-row">
+      <h3>속도</h3>
+      <input id="speedControl" type="range" min="0.5" max="4" step="0.1" value="1" />
+      <span id="speedDisplay">1.0x</span>
+    </div>
+    <div class="panel-box">
+      <h3>음악</h3>
+      <button id="musicBtn" class="action-btn">끄기</button>
+    </div>
+    <div class="panel-box controls panel-wide">
       <h3>조작법</h3>
       ← → 이동<br>
       ↑ 회전<br>
       ↓ 빠르게<br>
+      Space 하드드롭<br>
+      C 홀드<br>
+      P 일시정지<br>
+      M 음악 켜기/끄기<br>
     </div>
   </div>
 
@@ -183,6 +365,10 @@ const PIECE_TYPES = Object.keys(SHAPES);  // ['I','O','T','S','Z','L','J']
 // ============================================================
 const canvas = document.getElementById('gameCanvas');
 const ctx    = canvas.getContext('2d');
+const nextCanvas = document.getElementById('nextCanvas');
+const nextCtx = nextCanvas.getContext('2d');
+const holdCanvas = document.getElementById('holdCanvas');
+const holdCtx = holdCanvas.getContext('2d');
 
 // ============================================================
 //  ■ 게임 상태 변수
@@ -195,6 +381,61 @@ let linesCleared = 0;
 let gameOver     = false;
 let lastTime     = 0;
 let dropInterval = 1000;        // ms — 자동 하강 간격 (레벨에 따라 줄어듦)
+let dropCounter  = 0;
+let nextPiece    = null;
+let holdPiece    = null;
+let canHold      = true;
+let paused       = false;
+let highScore    = Number(localStorage.getItem('tetrisHighScore')) || 0;
+let speedMultiplier = 1;
+let audioCtx     = null;
+let musicTimer   = null;
+let musicIndex   = 0;
+let musicEnabled = true;
+let combo        = -1;
+let backToBack   = false;
+let clearingRows = [];
+let resolvingClear = false;
+let pendingHardDrop = false;
+let pendingLockType = null;
+let pendingLockWasHardDrop = false;
+let missionState = null;
+let gameStarted = false;
+
+const MUSIC_NOTES = [
+  659, 494, 523, 587, 523, 494, 440, 440,
+  523, 659, 587, 523, 494, 523, 587, 659,
+  523, 440, 440
+];
+
+const MISSIONS = {
+  none: {
+    title: '자유 플레이',
+    target: 0,
+    describe: () => '목표 없이 오래 버티기'
+  },
+  'i-double': {
+    title: 'I 블록으로 2줄 이상',
+    target: 1,
+    describe: state => `I 블록 2줄 이상: ${state.progress}/1`
+  },
+  'ten-lines-60': {
+    title: '60초 안에 10줄 제거',
+    target: 10,
+    timeLimit: 60,
+    describe: state => `라인 ${state.progress}/10 · 남은 ${Math.max(0, Math.ceil(state.remaining))}초`
+  },
+  't-five': {
+    title: 'T 블록 5번 사용',
+    target: 5,
+    describe: state => `T 블록 사용: ${state.progress}/5`
+  },
+  'harddrop-five': {
+    title: '하드드롭 5번 고정',
+    target: 5,
+    describe: state => `하드드롭 고정: ${state.progress}/5`
+  }
+};
 
 // ============================================================
 //  ■ 단일 블록 그리기 헬퍼 — 이미 완성되어 있습니다
@@ -214,6 +455,341 @@ function drawBlock(x, y, color) {
   ctx.fillRect(x * BLOCK_SIZE, y * BLOCK_SIZE, BLOCK_SIZE - 1, 4);
 }
 
+function randomPiece() {
+  const type = PIECE_TYPES[Math.floor(Math.random() * PIECE_TYPES.length)];
+  const shape = SHAPES[type].map(row => row.slice());
+
+  return {
+    type,
+    shape,
+    color: COLORS[type],
+    x: Math.floor((COLS - shape[0].length) / 2),
+    y: 0
+  };
+}
+
+function drawMiniPiece(targetCtx, piece) {
+  targetCtx.fillStyle = '#0f172a';
+  targetCtx.fillRect(0, 0, 120, 90);
+
+  if (!piece) return;
+
+  const size = 22;
+  const offsetX = Math.floor((120 - piece.shape[0].length * size) / 2);
+  const offsetY = Math.floor((90 - piece.shape.length * size) / 2);
+
+  piece.shape.forEach((row, r) => {
+    row.forEach((cell, c) => {
+      if (!cell) return;
+      targetCtx.fillStyle = piece.color;
+      targetCtx.fillRect(offsetX + c * size, offsetY + r * size, size - 2, size - 2);
+      targetCtx.fillStyle = 'rgba(255,255,255,0.25)';
+      targetCtx.fillRect(offsetX + c * size, offsetY + r * size, size - 2, 4);
+    });
+  });
+}
+
+function getFullRows() {
+  const rows = [];
+
+  for (let r = 0; r < ROWS; r++) {
+    if (board[r].every(cell => cell !== null)) {
+      rows.push(r);
+    }
+  }
+
+  return rows;
+}
+
+function finishLock() {
+  createPiece();
+  canHold = true;
+  pendingHardDrop = false;
+
+  if (isCollision(currentPiece, 0, 0)) {
+    gameOver = true;
+    showGameOver();
+    stopMusic();
+  }
+}
+
+function lockAndSpawn() {
+  if (resolvingClear) return;
+
+  const lockedType = currentPiece.type;
+  const wasHardDrop = pendingHardDrop;
+  placePiece();
+  const fullRows = getFullRows();
+
+  if (fullRows.length > 0) {
+    resolvingClear = true;
+    clearingRows = fullRows;
+    pendingLockType = lockedType;
+    pendingLockWasHardDrop = wasHardDrop;
+    currentPiece = null;
+    draw();
+
+    setTimeout(() => {
+      clearLines();
+      clearingRows = [];
+      resolvingClear = false;
+      finishLock();
+      updateUI();
+      draw();
+    }, 260);
+    return;
+  }
+
+  combo = -1;
+  updateMissionAfterLock(lockedType, 0, wasHardDrop);
+  finishLock();
+  updateUI();
+}
+
+function drawGhostPiece() {
+  if (!currentPiece) return;
+
+  let ghostY = currentPiece.y;
+  while (!isCollision({ ...currentPiece, y: ghostY }, 0, 1)) {
+    ghostY++;
+  }
+
+  ctx.globalAlpha = 0.22;
+  currentPiece.shape.forEach((row, r) => {
+    row.forEach((cell, c) => {
+      if (cell) drawBlock(currentPiece.x + c, ghostY + r, currentPiece.color);
+    });
+  });
+  ctx.globalAlpha = 1;
+}
+
+function hardDrop() {
+  if (resolvingClear) return;
+
+  let dropped = 0;
+
+  while (!isCollision(currentPiece, 0, 1)) {
+    currentPiece.y++;
+    dropped++;
+  }
+
+  score += dropped * 2;
+  pendingHardDrop = true;
+  lockAndSpawn();
+  updateUI();
+}
+
+function holdCurrentPiece() {
+  if (resolvingClear) return;
+  if (!canHold) return;
+
+  const savedPiece = {
+    type: currentPiece.type,
+    shape: SHAPES[currentPiece.type].map(row => row.slice()),
+    color: currentPiece.color,
+    x: Math.floor((COLS - SHAPES[currentPiece.type][0].length) / 2),
+    y: 0
+  };
+
+  if (!holdPiece) {
+    holdPiece = savedPiece;
+    createPiece();
+  } else {
+    const swapPiece = holdPiece;
+    holdPiece = savedPiece;
+    currentPiece = {
+      type: swapPiece.type,
+      shape: SHAPES[swapPiece.type].map(row => row.slice()),
+      color: swapPiece.color,
+      x: Math.floor((COLS - SHAPES[swapPiece.type][0].length) / 2),
+      y: 0
+    };
+  }
+
+  canHold = false;
+  drawMiniPiece(holdCtx, holdPiece);
+}
+
+function refreshDropInterval() {
+  dropInterval = Math.max(45, (1000 - (level - 1) * 90) / speedMultiplier);
+  dropCounter = Math.min(dropCounter, dropInterval);
+}
+
+function playTone(frequency, duration) {
+  if (!audioCtx || !musicEnabled) return;
+
+  const oscillator = audioCtx.createOscillator();
+  const gain = audioCtx.createGain();
+  oscillator.type = 'square';
+  oscillator.frequency.value = frequency;
+  gain.gain.setValueAtTime(0.035, audioCtx.currentTime);
+  gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + duration / 1000);
+  oscillator.connect(gain);
+  gain.connect(audioCtx.destination);
+  oscillator.start();
+  oscillator.stop(audioCtx.currentTime + duration / 1000);
+}
+
+function scheduleMusic() {
+  if (!musicEnabled || paused || gameOver) return;
+
+  const tempo = Math.max(35, (220 - level * 12) / speedMultiplier);
+  playTone(MUSIC_NOTES[musicIndex % MUSIC_NOTES.length], tempo * 0.75);
+  musicIndex++;
+  musicTimer = setTimeout(scheduleMusic, tempo);
+}
+
+function restartMusicTempo() {
+  if (!musicEnabled) return;
+
+  clearTimeout(musicTimer);
+  scheduleMusic();
+}
+
+function startMusic() {
+  if (!audioCtx) audioCtx = new AudioContext();
+  if (audioCtx.state === 'suspended') audioCtx.resume();
+  musicEnabled = true;
+  document.getElementById('musicBtn').textContent = '끄기';
+  clearTimeout(musicTimer);
+  scheduleMusic();
+}
+
+function stopMusic() {
+  musicEnabled = false;
+  document.getElementById('musicBtn').textContent = '켜기';
+  clearTimeout(musicTimer);
+}
+
+function createMissionState() {
+  const type = document.getElementById('missionSelect').value;
+  const config = MISSIONS[type];
+
+  return {
+    type,
+    config,
+    progress: 0,
+    complete: type === 'none',
+    failed: false,
+    startedAt: performance.now(),
+    remaining: config.timeLimit || 0
+  };
+}
+
+function updateMissionAfterLock(pieceType, removedLines, wasHardDrop) {
+  if (!missionState || missionState.complete || missionState.failed) return;
+
+  if (missionState.type === 'i-double' && pieceType === 'I' && removedLines >= 2) {
+    missionState.progress = 1;
+  }
+
+  if (missionState.type === 'ten-lines-60') {
+    missionState.progress = Math.min(missionState.config.target, missionState.progress + removedLines);
+  }
+
+  if (missionState.type === 't-five' && pieceType === 'T') {
+    missionState.progress = Math.min(missionState.config.target, missionState.progress + 1);
+  }
+
+  if (missionState.type === 'harddrop-five' && wasHardDrop) {
+    missionState.progress = Math.min(missionState.config.target, missionState.progress + 1);
+  }
+
+  if (missionState.progress >= missionState.config.target) {
+    missionState.complete = true;
+    score += 1000 * level;
+    showNotice('MISSION CLEAR! +1000');
+  }
+}
+
+function updateMissionTimer(timestamp) {
+  if (!missionState || missionState.complete || missionState.failed) return;
+  if (!missionState.config.timeLimit) return;
+
+  const elapsed = (timestamp - missionState.startedAt) / 1000;
+  missionState.remaining = missionState.config.timeLimit - elapsed;
+
+  if (missionState.remaining <= 0 && missionState.progress < missionState.config.target) {
+    missionState.failed = true;
+    showNotice('MISSION FAILED');
+  }
+}
+
+function updateMissionDisplay() {
+  const missionDisplay = document.getElementById('missionDisplay');
+
+  if (!missionState) {
+    const selected = MISSIONS[document.getElementById('missionSelect').value];
+    missionDisplay.textContent = selected.title;
+    return;
+  }
+
+  if (missionState.failed) {
+    missionDisplay.textContent = `실패: ${missionState.config.title}`;
+    return;
+  }
+
+  if (missionState.complete && missionState.type !== 'none') {
+    missionDisplay.textContent = `완료: ${missionState.config.title}`;
+    return;
+  }
+
+  missionDisplay.textContent = missionState.config.describe(missionState);
+}
+
+function setMissionChoice(type) {
+  document.getElementById('missionSelect').value = type;
+
+  document.querySelectorAll('.mission-btn').forEach(button => {
+    button.classList.toggle('active', button.dataset.mission === type);
+  });
+
+  if (!gameStarted) updateMissionDisplay();
+}
+
+function setMissionControlsDisabled(disabled) {
+  document.getElementById('missionSelect').disabled = disabled;
+  document.querySelectorAll('.mission-btn').forEach(button => {
+    button.disabled = disabled;
+  });
+}
+
+function showNotice(message) {
+  const previousText = document.getElementById('overlayText').textContent;
+  if (gameOver || paused) return;
+
+  const restartBtn = document.getElementById('restartBtn');
+  const previousButtonDisplay = restartBtn.style.display;
+  restartBtn.style.display = 'none';
+  document.getElementById('overlayText').textContent = message;
+  document.getElementById('overlay').classList.add('show');
+  setTimeout(() => {
+    restartBtn.style.display = previousButtonDisplay;
+    if (!gameOver && !paused) {
+      document.getElementById('overlay').classList.remove('show');
+      document.getElementById('overlayText').textContent = previousText;
+    }
+  }, 650);
+}
+
+function showStartScreen() {
+  initBoard();
+  currentPiece = null;
+  missionState = null;
+  gameStarted = false;
+  gameOver = false;
+  paused = false;
+  setMissionControlsDisabled(false);
+  updateUI();
+  drawMiniPiece(nextCtx, null);
+  drawMiniPiece(holdCtx, null);
+  draw();
+  document.getElementById('overlayText').textContent = '미션 선택 후 시작';
+  document.getElementById('restartBtn').textContent = '게임 시작';
+  document.getElementById('restartBtn').style.display = '';
+  document.getElementById('overlay').classList.add('show');
+}
+
 // ============================================================
 //  TODO 1: initBoard()
 //  ─────────────────────────────────────────────────────────
@@ -228,8 +804,11 @@ function drawBlock(x, y, color) {
 //    }
 // ============================================================
 function initBoard() {
-  // TODO: 여기에 구현하세요
-
+  // 모든 칸이 비어 있는 새 보드를 만든다.
+  board = [];
+  for (let r = 0; r < ROWS; r++) {
+    board.push(new Array(COLS).fill(null));
+  }
 }
 
 // ============================================================
@@ -247,8 +826,15 @@ function initBoard() {
 //    중앙 x = Math.floor((COLS - shape[0].length) / 2)
 // ============================================================
 function createPiece() {
-  // TODO: 여기에 구현하세요
+  if (!nextPiece) {
+    nextPiece = randomPiece();
+  }
 
+  currentPiece = nextPiece;
+  currentPiece.x = Math.floor((COLS - currentPiece.shape[0].length) / 2);
+  currentPiece.y = 0;
+  nextPiece = randomPiece();
+  drawMiniPiece(nextCtx, nextPiece);
 }
 
 // ============================================================
@@ -267,8 +853,19 @@ function createPiece() {
 //    값이 1인 칸의 실제 보드 좌표 = (piece.x + col + dx, piece.y + row + dy)
 // ============================================================
 function isCollision(piece, dx, dy) {
-  // TODO: 여기에 구현하세요
+  for (let r = 0; r < piece.shape.length; r++) {
+    for (let c = 0; c < piece.shape[r].length; c++) {
+      if (!piece.shape[r][c]) continue;
 
+      const nextX = piece.x + c + dx;
+      const nextY = piece.y + r + dy;
+
+      if (nextX < 0 || nextX >= COLS || nextY >= ROWS) return true;
+      if (nextY >= 0 && board[nextY][nextX] !== null) return true;
+    }
+  }
+
+  return false;
 }
 
 // ============================================================
@@ -289,8 +886,19 @@ function isCollision(piece, dx, dy) {
 //    결과 배열 크기는 cols × rows (가로·세로 뒤바뀜)
 // ============================================================
 function rotate(shape) {
-  // TODO: 여기에 구현하세요
+  const rows = shape.length;
+  const cols = shape[0].length;
+  const rotated = [];
 
+  for (let c = 0; c < cols; c++) {
+    const newRow = [];
+    for (let r = rows - 1; r >= 0; r--) {
+      newRow.push(shape[r][c]);
+    }
+    rotated.push(newRow);
+  }
+
+  return rotated;
 }
 
 // ============================================================
@@ -301,8 +909,17 @@ function rotate(shape) {
 //  board[y][x] = currentPiece.color 로 설정하세요.
 // ============================================================
 function placePiece() {
-  // TODO: 여기에 구현하세요
+  currentPiece.shape.forEach((row, r) => {
+    row.forEach((cell, c) => {
+      if (!cell) return;
 
+      const boardX = currentPiece.x + c;
+      const boardY = currentPiece.y + r;
+      if (boardY >= 0 && boardY < ROWS && boardX >= 0 && boardX < COLS) {
+        board[boardY][boardX] = currentPiece.color;
+      }
+    });
+  });
 }
 
 // ============================================================
@@ -325,8 +942,38 @@ function placePiece() {
 //    dropInterval = Math.max(100, 1000 - (level - 1) * 100);
 // ============================================================
 function clearLines() {
-  // TODO: 여기에 구현하세요
+  let removed = 0;
+  const rowsToClear = clearingRows.length ? [...clearingRows].sort((a, b) => b - a) : getFullRows().sort((a, b) => b - a);
 
+  if (rowsToClear.length > 0) {
+    const rowSet = new Set(rowsToClear);
+    board = board.filter((_, rowIndex) => !rowSet.has(rowIndex));
+    removed = rowsToClear.length;
+
+    while (board.length < ROWS) {
+      board.unshift(new Array(COLS).fill(null));
+    }
+  }
+
+  if (removed > 0) {
+    const points = [0, 100, 300, 500, 800];
+    const isTetris = removed === 4;
+    const b2bBonus = isTetris && backToBack ? Math.floor(points[removed] * level * 0.5) : 0;
+
+    combo++;
+    score += points[removed] * level;
+    score += combo > 0 ? combo * 50 * level : 0;
+    score += b2bBonus;
+    backToBack = isTetris ? true : false;
+    linesCleared += removed;
+    level = Math.floor(linesCleared / 10) + 1;
+    refreshDropInterval();
+    restartMusicTempo();
+    updateMissionAfterLock(pendingLockType, removed, pendingLockWasHardDrop);
+    pendingLockType = null;
+    pendingLockWasHardDrop = false;
+    updateUI();
+  }
 }
 
 // ============================================================
@@ -363,15 +1010,30 @@ function draw() {
   }
 
   // TODO ②: board 고정 블록 그리기
-  //   for (let r = 0; r < ROWS; r++) {
-  //     for (let c = 0; c < COLS; c++) {
-  //       if (board[r][c]) drawBlock(c, r, board[r][c]);
-  //     }
-  //   }
+  for (let r = 0; r < ROWS; r++) {
+    for (let c = 0; c < COLS; c++) {
+      if (board[r][c]) drawBlock(c, r, board[r][c]);
+    }
+  }
+
+  if (clearingRows.length > 0) {
+    const flashOn = Math.floor(performance.now() / 80) % 2 === 0;
+    ctx.fillStyle = flashOn ? 'rgba(255,255,255,0.88)' : 'rgba(250,204,21,0.45)';
+    clearingRows.forEach(row => {
+      ctx.fillRect(0, row * BLOCK_SIZE, canvas.width, BLOCK_SIZE - 1);
+    });
+  }
+
+  if (!resolvingClear) drawGhostPiece();
 
   // TODO ③: currentPiece 그리기
-  //   currentPiece.shape 의 값이 1인 칸을
-  //   drawBlock(currentPiece.x + col, currentPiece.y + row, currentPiece.color) 로 그리기
+  if (currentPiece) {
+    currentPiece.shape.forEach((row, r) => {
+      row.forEach((cell, c) => {
+        if (cell) drawBlock(currentPiece.x + c, currentPiece.y + r, currentPiece.color);
+      });
+    });
+  }
 }
 
 // ============================================================
@@ -387,24 +1049,77 @@ function draw() {
 //               충돌이면 취소 (기존 shape 유지)
 // ============================================================
 document.addEventListener('keydown', (e) => {
+  if (['ArrowLeft', 'ArrowRight', 'ArrowDown', 'ArrowUp', 'Space'].includes(e.code) || e.key === ' ') {
+    e.preventDefault();
+  }
+
+  if (e.key.toLowerCase() === 'p') {
+    paused = !paused;
+    document.getElementById('overlayText').textContent = paused ? 'PAUSED' : 'GAME OVER';
+    document.getElementById('overlay').classList.toggle('show', paused);
+    if (!paused) {
+      lastTime = 0;
+      dropCounter = 0;
+      if (musicEnabled) scheduleMusic();
+      requestAnimationFrame(gameLoop);
+    }
+    return;
+  }
+
+  if (e.key.toLowerCase() === 'm') {
+    musicEnabled ? stopMusic() : startMusic();
+    return;
+  }
+
   if (gameOver) return;
+  if (paused) return;
   if (!currentPiece) return;
+  if (resolvingClear) return;
 
   switch (e.key) {
     case 'ArrowLeft':
-      // TODO: 왼쪽 이동
+      // 충돌이 없을 때만 왼쪽으로 이동한다.
+      if (!isCollision(currentPiece, -1, 0)) currentPiece.x -= 1;
       break;
 
     case 'ArrowRight':
-      // TODO: 오른쪽 이동
+      // 충돌이 없을 때만 오른쪽으로 이동한다.
+      if (!isCollision(currentPiece, 1, 0)) currentPiece.x += 1;
       break;
 
     case 'ArrowDown':
-      // TODO: 빠른 하강
+      // 아래 입력은 소프트 드롭으로 처리하고 보너스 점수를 준다.
+      if (!isCollision(currentPiece, 0, 1)) {
+        currentPiece.y += 1;
+        score += 1;
+        updateUI();
+      } else {
+        lockAndSpawn();
+      }
       break;
 
     case 'ArrowUp':
-      // TODO: 블록 회전
+      // 회전 후 벽에 살짝 걸리면 좌우로 한 칸 보정한다.
+      const rotatedShape = rotate(currentPiece.shape);
+      const rotatedPiece = { ...currentPiece, shape: rotatedShape };
+      if (!isCollision(rotatedPiece, 0, 0)) {
+        currentPiece.shape = rotatedShape;
+      } else if (!isCollision(rotatedPiece, -1, 0)) {
+        currentPiece.x -= 1;
+        currentPiece.shape = rotatedShape;
+      } else if (!isCollision(rotatedPiece, 1, 0)) {
+        currentPiece.x += 1;
+        currentPiece.shape = rotatedShape;
+      }
+      break;
+
+    case ' ':
+      hardDrop();
+      break;
+
+    case 'c':
+    case 'C':
+      holdCurrentPiece();
       break;
   }
 
@@ -419,21 +1134,41 @@ document.addEventListener('keydown', (e) => {
 //  동작:
 //    1. gameOver 이면 리턴
 //    2. deltaTime = timestamp - lastTime
-//    3. deltaTime > dropInterval 이면:
+//    3. dropCounter 에 deltaTime 을 누적하고 dropInterval 을 넘으면:
 //       a. 충돌 없으면 currentPiece.y += 1
 //       b. 충돌이면:
 //          - placePiece()
 //          - clearLines()
 //          - createPiece()
 //          - 새 블록도 충돌이면 gameOver = true, 오버레이 표시
-//       c. lastTime = timestamp
+//       c. dropCounter 를 초기화
 //    4. draw()
 //    5. requestAnimationFrame(gameLoop)
 // ============================================================
 function gameLoop(timestamp) {
   if (gameOver) return;
+  if (paused) return;
+  if (!gameStarted) return;
 
-  // TODO: 여기에 구현하세요
+  if (!lastTime) lastTime = timestamp;
+  updateMissionTimer(timestamp);
+  updateMissionDisplay();
+  const deltaTime = timestamp - lastTime;
+  lastTime = timestamp;
+
+  if (!resolvingClear) {
+    dropCounter += deltaTime;
+  }
+
+  if (!resolvingClear && dropCounter >= dropInterval) {
+    if (!isCollision(currentPiece, 0, 1)) {
+      currentPiece.y += 1;
+      dropCounter -= dropInterval;
+    } else {
+      lockAndSpawn();
+      dropCounter = 0;
+    }
+  }
 
   draw();  // 일단 매 프레임 draw 는 실행되도록 유지
   requestAnimationFrame(gameLoop);
@@ -446,6 +1181,19 @@ function updateUI() {
   document.getElementById('scoreDisplay').textContent = score;
   document.getElementById('levelDisplay').textContent = level;
   document.getElementById('linesDisplay').textContent = linesCleared;
+
+  if (score > highScore) {
+    highScore = score;
+    localStorage.setItem('tetrisHighScore', highScore);
+  }
+
+  document.getElementById('highScoreDisplay').textContent = highScore;
+  const linesForNextLevel = Math.max(0, level * 10 - linesCleared);
+  document.getElementById('nextLevelDisplay').textContent = `다음 레벨: ${linesForNextLevel}줄`;
+  document.getElementById('speedDisplay').textContent = `${speedMultiplier.toFixed(1)}x · ${Math.round(dropInterval)}ms`;
+  document.getElementById('comboDisplay').textContent = combo > 0 ? `${combo} COMBO` : '-';
+  document.getElementById('b2bDisplay').textContent = backToBack ? 'B2B 준비됨' : '';
+  updateMissionDisplay();
 }
 
 // ============================================================
@@ -457,13 +1205,39 @@ function startGame() {
   level        = 1;
   linesCleared = 0;
   gameOver     = false;
+  paused       = false;
   dropInterval = 1000;
   lastTime     = 0;
+  dropCounter  = 0;
+  nextPiece    = null;
+  holdPiece    = null;
+  canHold      = true;
+  combo        = -1;
+  backToBack   = false;
+  clearingRows = [];
+  resolvingClear = false;
+  pendingHardDrop = false;
+  pendingLockType = null;
+  pendingLockWasHardDrop = false;
+  missionState = createMissionState();
+  gameStarted = true;
+  refreshDropInterval();
 
   createPiece();
+  drawMiniPiece(holdCtx, holdPiece);
   updateUI();
 
+  document.getElementById('overlayText').textContent = 'GAME OVER';
+  document.getElementById('restartBtn').textContent = '다시 시작';
+  document.getElementById('restartBtn').style.display = '';
+  setMissionControlsDisabled(true);
   document.getElementById('overlay').classList.remove('show');
+  if (musicEnabled) {
+    if (!audioCtx) audioCtx = new AudioContext();
+    if (audioCtx.state === 'suspended') audioCtx.resume();
+    clearTimeout(musicTimer);
+    scheduleMusic();
+  }
   requestAnimationFrame(gameLoop);
 }
 
@@ -472,11 +1246,35 @@ document.getElementById('restartBtn').addEventListener('click', startGame);
 // 게임 오버 시 오버레이 표시는 gameLoop 안에서 처리
 // 아래 함수를 호출해서 오버레이를 표시하세요:
 function showGameOver() {
+  document.getElementById('overlayText').textContent = 'GAME OVER';
+  document.getElementById('restartBtn').style.display = '';
+  setMissionControlsDisabled(false);
   document.getElementById('overlay').classList.add('show');
 }
 
+document.getElementById('speedControl').addEventListener('input', (e) => {
+  speedMultiplier = Number(e.target.value);
+  refreshDropInterval();
+  restartMusicTempo();
+  updateUI();
+});
+
+document.getElementById('musicBtn').addEventListener('click', () => {
+  musicEnabled ? stopMusic() : startMusic();
+});
+
+document.getElementById('missionSelect').addEventListener('change', () => {
+  setMissionChoice(document.getElementById('missionSelect').value);
+});
+
+document.querySelectorAll('.mission-btn').forEach(button => {
+  button.addEventListener('click', () => {
+    setMissionChoice(button.dataset.mission);
+  });
+});
+
 // 게임 시작!
-startGame();
+showStartScreen();
 </script>
 </body>
 </html>
