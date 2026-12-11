@@ -216,118 +216,102 @@ function drawBlock(x, y, color) {
 
 // ============================================================
 //  TODO 1: initBoard()
-//  ─────────────────────────────────────────────────────────
-//  보드를 초기화합니다.
-//  board 변수를 ROWS × COLS 크기의 2D 배열로 만들고,
-//  모든 칸을 null 로 채워주세요.
-//
-//  힌트:
-//    board = [];
-//    for (ROWS 만큼 반복) {
-//      board에 null이 COLS개인 배열을 push
-//    }
 // ============================================================
 function initBoard() {
-  // TODO: 여기에 구현하세요
-
+  board = [];                                          // 보드를 빈 배열로 초기화
+  for (let r = 0; r < ROWS; r++) {                     // 행 수(ROWS)만큼 반복
+    board.push(new Array(COLS).fill(null));            // null 이 COLS개인 빈 행을 추가
+  }
 }
 
 // ============================================================
 //  TODO 2: createPiece()
-//  ─────────────────────────────────────────────────────────
-//  새 블록을 생성해서 currentPiece에 할당합니다.
-//  PIECE_TYPES 중 랜덤으로 하나를 선택하고,
-//  x 는 보드 중앙, y 는 0 으로 설정하세요.
-//
-//  반환(또는 할당)할 객체 형태:
-//    { shape: SHAPES[type], color: COLORS[type], x: ..., y: 0 }
-//
-//  힌트:
-//    const type = PIECE_TYPES[ Math.floor(Math.random() * PIECE_TYPES.length) ];
-//    중앙 x = Math.floor((COLS - shape[0].length) / 2)
 // ============================================================
 function createPiece() {
-  // TODO: 여기에 구현하세요
-
+  const type  = PIECE_TYPES[Math.floor(Math.random() * PIECE_TYPES.length)];  // 7종 중 무작위 선택
+  const shape = SHAPES[type];                          // 선택된 블록의 모양
+  currentPiece = {                                     // 새 블록을 currentPiece에 할당
+    shape: shape,                                      // 블록 모양
+    color: COLORS[type],                               // 블록 색상
+    x: Math.floor((COLS - shape[0].length) / 2),       // 가로 중앙에 위치
+    y: 0                                               // 맨 윗줄에서 시작
+  };
 }
 
 // ============================================================
 //  TODO 3: isCollision(piece, dx, dy)
-//  ─────────────────────────────────────────────────────────
-//  piece 를 (dx, dy) 만큼 이동했을 때 충돌이 발생하면 true,
-//  아니면 false 를 반환합니다.
-//
-//  검사해야 할 충돌 3가지:
-//    ① 왼쪽·오른쪽 벽 (x < 0 또는 x >= COLS)
-//    ② 바닥         (y >= ROWS)
-//    ③ 다른 블록    (board[y][x] !== null)
-//
-//  힌트:
-//    piece.shape 을 이중 for 로 순회하면서
-//    값이 1인 칸의 실제 보드 좌표 = (piece.x + col + dx, piece.y + row + dy)
 // ============================================================
 function isCollision(piece, dx, dy) {
-  // TODO: 여기에 구현하세요
-
+  for (let row = 0; row < piece.shape.length; row++) {         // 모양의 각 행 순회
+    for (let col = 0; col < piece.shape[row].length; col++) {  // 모양의 각 열 순회
+      if (!piece.shape[row][col]) continue;                    // 빈칸(0)은 검사 생략
+      const x = piece.x + col + dx;                            // 이동 후 보드 x 좌표
+      const y = piece.y + row + dy;                            // 이동 후 보드 y 좌표
+      if (x < 0 || x >= COLS) return true;                     // ① 좌우 벽 충돌
+      if (y >= ROWS) return true;                              // ② 바닥 충돌
+      if (y < 0) continue;                                     // 보드 위쪽 바깥은 충돌 아님
+      if (board[y][x] !== null) return true;                   // ③ 다른 블록과 충돌
+    }
+  }
+  return false;                                                // 충돌 없음
 }
 
 // ============================================================
 //  TODO 4: rotate(shape)
-//  ─────────────────────────────────────────────────────────
-//  2D 배열 shape 을 90도 시계 방향으로 회전한 새 배열을 반환합니다.
-//
-//  원리:
-//    회전 후 [row][col] = 원래 [rows-1-col][row]
-//    또는 전치(transpose) 후 각 행을 뒤집기
-//
-//  예시 (T 블록):
-//    입력:  [[0,1,0],[1,1,1]]
-//    출력:  [[1,0],[1,1],[1,0]]
-//
-//  힌트:
-//    const rows = shape.length, cols = shape[0].length;
-//    결과 배열 크기는 cols × rows (가로·세로 뒤바뀜)
 // ============================================================
 function rotate(shape) {
-  // TODO: 여기에 구현하세요
-
+  const rows = shape.length;                                   // 원본 행 수
+  const cols = shape[0].length;                                // 원본 열 수
+  const rotated = [];                                          // 회전 결과 배열
+  for (let c = 0; c < cols; c++) {                             // 결과는 cols × rows 크기
+    rotated.push(new Array(rows).fill(0));                     // 0으로 채운 새 행 추가
+  }
+  for (let r = 0; r < rows; r++) {                             // 원본 행 순회
+    for (let c = 0; c < cols; c++) {                           // 원본 열 순회
+      rotated[c][rows - 1 - r] = shape[r][c];                  // 시계 방향 90도 위치로 복사
+    }
+  }
+  return rotated;                                              // 회전된 새 배열 반환
 }
 
 // ============================================================
 //  TODO 5: placePiece()
-//  ─────────────────────────────────────────────────────────
-//  currentPiece 를 board 에 고정시킵니다.
-//  shape 배열을 순회하며 값이 1인 칸을
-//  board[y][x] = currentPiece.color 로 설정하세요.
 // ============================================================
 function placePiece() {
-  // TODO: 여기에 구현하세요
-
+  for (let row = 0; row < currentPiece.shape.length; row++) {         // 모양의 각 행 순회
+    for (let col = 0; col < currentPiece.shape[row].length; col++) {  // 모양의 각 열 순회
+      if (!currentPiece.shape[row][col]) continue;                    // 빈칸(0)은 건너뜀
+      const x = currentPiece.x + col;                                 // 보드 x 좌표 계산
+      const y = currentPiece.y + row;                                 // 보드 y 좌표 계산
+      if (y >= 0 && y < ROWS && x >= 0 && x < COLS) {                 // 보드 범위 안인지 확인
+        board[y][x] = currentPiece.color;                             // 보드에 블록 색상 고정
+      }
+    }
+  }
 }
 
 // ============================================================
 //  TODO 6: clearLines()
-//  ─────────────────────────────────────────────────────────
-//  board 에서 모든 칸이 채워진 행(row)을 제거하고
-//  위의 행들을 아래로 내려옵니다. 점수도 계산해주세요.
-//
-//  점수 계산 예시 (1줄=100, 2줄=300, 3줄=500, 4줄=800):
-//    const points = [0, 100, 300, 500, 800];
-//    score += points[제거된 줄 수] * level;
-//
-//  힌트:
-//    가득 찬 행 = 모든 칸이 null 이 아닌 행
-//    제거 후: board.unshift(new Array(COLS).fill(null))  ← 맨 위에 빈 행 추가
-//
-//  linesCleared 와 level 도 갱신하세요.
-//    linesCleared += 제거한 줄 수;
-//    level = Math.floor(linesCleared / 10) + 1;
-//    dropInterval = Math.max(100, 1000 - (level - 1) * 100);
 // ============================================================
 function clearLines() {
-  // TODO: 여기에 구현하세요
-
+  let cleared = 0;                                             // 이번에 제거한 줄 수
+  for (let r = ROWS - 1; r >= 0; r--) {                        // 아래 줄부터 위로 검사
+    if (board[r].every(cell => cell !== null)) {               // 한 줄이 모두 채워졌는지 확인
+      board.splice(r, 1);                                      // 완성된 줄 제거
+      board.unshift(new Array(COLS).fill(null));               // 맨 위에 빈 줄 추가
+      cleared++;                                               // 제거한 줄 수 증가
+      r++;                                                     // 내려온 줄을 다시 검사하도록 인덱스 보정
+    }
+  }
+  if (cleared === 0) return;                                   // 제거한 줄이 없으면 종료
+  const points = [0, 100, 300, 500, 800];                      // 줄 수별 기본 점수표
+  score += points[cleared] * level;                            // 점수 가산 (현재 레벨 곱)
+  linesCleared += cleared;                                     // 누적 제거 줄 수 갱신
+  level = Math.floor(linesCleared / 10) + 1;                   // 10줄마다 레벨 상승
+  dropInterval = Math.max(100, 1000 - (level - 1) * 100);      // 레벨이 오를수록 하강 간격 단축 (최소 100ms)
+  updateUI();                                                  // 점수·레벨·라인 화면 갱신
 }
+
 
 // ============================================================
 //  TODO 7: draw()
