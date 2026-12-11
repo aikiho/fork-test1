@@ -326,37 +326,44 @@ function clearLines() {
 //  이미 배경 지우기(①)는 아래에 작성되어 있습니다.
 // ============================================================
 function draw() {
-  // ① 배경 지우기 — 완성
-  ctx.fillStyle = '#0f172a';
-  ctx.fillRect(0, 0, canvas.width, canvas.height);
+  // ① 배경 지우기 — 기존 코드 유지
+  ctx.fillStyle = '#0f172a';                                       // 배경색 지정
+  ctx.fillRect(0, 0, canvas.width, canvas.height);                 // 캔버스 전체 지우기
 
-  // 격자 선 (옅게)
-  ctx.strokeStyle = '#1e293b';
-  ctx.lineWidth = 0.5;
-  for (let c = 0; c < COLS; c++) {
+  // 격자 선 (옅게) — 기존 코드 유지
+  ctx.strokeStyle = '#1e293b';                                     // 격자 색상
+  ctx.lineWidth = 0.5;                                             // 격자 선 굵기
+  for (let c = 0; c < COLS; c++) {                                 // 세로선 그리기
     ctx.beginPath();
     ctx.moveTo(c * BLOCK_SIZE, 0);
     ctx.lineTo(c * BLOCK_SIZE, canvas.height);
     ctx.stroke();
   }
-  for (let r = 0; r < ROWS; r++) {
+  for (let r = 0; r < ROWS; r++) {                                 // 가로선 그리기
     ctx.beginPath();
     ctx.moveTo(0, r * BLOCK_SIZE);
     ctx.lineTo(canvas.width, r * BLOCK_SIZE);
     ctx.stroke();
   }
 
-  // TODO ②: board 고정 블록 그리기
-  //   for (let r = 0; r < ROWS; r++) {
-  //     for (let c = 0; c < COLS; c++) {
-  //       if (board[r][c]) drawBlock(c, r, board[r][c]);
-  //     }
-  //   }
+  // ② board 에 고정된 블록 그리기
+  for (let r = 0; r < ROWS; r++) {                                 // 보드의 각 행 순회
+    for (let c = 0; c < COLS; c++) {                               // 보드의 각 열 순회
+      if (board[r][c]) drawBlock(c, r, board[r][c]);               // 색상이 있는 칸만 그리기
+    }
+  }
 
-  // TODO ③: currentPiece 그리기
-  //   currentPiece.shape 의 값이 1인 칸을
-  //   drawBlock(currentPiece.x + col, currentPiece.y + row, currentPiece.color) 로 그리기
+  // ③ 현재 떨어지는 블록 그리기
+  if (!currentPiece) return;                                       // 블록이 없으면 종료
+  for (let row = 0; row < currentPiece.shape.length; row++) {      // 모양의 각 행 순회
+    for (let col = 0; col < currentPiece.shape[row].length; col++) { // 모양의 각 열 순회
+      if (currentPiece.shape[row][col]) {                          // 값이 1인 칸만
+        drawBlock(currentPiece.x + col, currentPiece.y + row, currentPiece.color); // 보드 좌표로 변환해 그리기
+      }
+    }
+  }
 }
+
 
 // ============================================================
 //  TODO 8: 키보드 입력 처리
@@ -370,29 +377,54 @@ function draw() {
 //               충돌 없으면 currentPiece.shape = 회전된 shape
 //               충돌이면 취소 (기존 shape 유지)
 // ============================================================
+let rafId = null;                                                  // 예약된 애니메이션 프레임 ID (중복 루프 방지용)
+
+// 블록 고정 → 줄 제거 → 새 블록 생성 → 게임 오버 판정 (키보드·gameLoop 공용)
+function lockPiece() {
+  placePiece();                                                    // 현재 블록을 보드에 고정
+  clearLines();                                                    // 완성된 줄 제거 및 점수 갱신
+  createPiece();                                                   // 새 블록 생성
+  if (isCollision(currentPiece, 0, 0)) {                           // 생성 위치에서 바로 충돌하면
+    gameOver = true;                                               // 게임 오버 상태로 전환
+    cancelAnimationFrame(rafId);                                   // 예약된 다음 프레임 취소
+    showGameOver();                                                // 게임 오버 오버레이 표시
+  }
+}
+
 document.addEventListener('keydown', (e) => {
-  if (gameOver) return;
-  if (!currentPiece) return;
+  if (gameOver) return;                                            // 게임 오버면 입력 무시
+  if (!currentPiece) return;                                       // 블록이 없으면 무시
 
   switch (e.key) {
     case 'ArrowLeft':
-      // TODO: 왼쪽 이동
+      e.preventDefault();                                          // 화면 스크롤 방지
+      if (!isCollision(currentPiece, -1, 0)) currentPiece.x -= 1;  // 왼쪽이 비어 있으면 이동
       break;
 
     case 'ArrowRight':
-      // TODO: 오른쪽 이동
+      e.preventDefault();                                          // 화면 스크롤 방지
+      if (!isCollision(currentPiece, 1, 0)) currentPiece.x += 1;   // 오른쪽이 비어 있으면 이동
       break;
 
     case 'ArrowDown':
-      // TODO: 빠른 하강
+      e.preventDefault();                                          // 화면 스크롤 방지
+      if (!isCollision(currentPiece, 0, 1)) {                      // 아래가 비어 있으면
+        currentPiece.y += 1;                                       // 한 칸 빠르게 하강
+      } else {
+        lockPiece();                                               // 바닥에 닿았으면 고정 후 새 블록 생성
+      }
       break;
 
-    case 'ArrowUp':
-      // TODO: 블록 회전
+    case 'ArrowUp': {
+      e.preventDefault();                                          // 화면 스크롤 방지
+      const rotated = rotate(currentPiece.shape);                  // 시계 방향 회전한 새 모양 계산
+      const test = { ...currentPiece, shape: rotated };            // 회전 결과로 충돌을 검사할 임시 블록
+      if (!isCollision(test, 0, 0)) currentPiece.shape = rotated;  // 충돌 없으면 회전 적용, 있으면 취소
       break;
+    }
   }
 
-  draw();  // 이동 후 바로 화면 갱신
+  draw();                                                          // 이동 후 바로 화면 갱신
 });
 
 // ============================================================
@@ -415,15 +447,25 @@ document.addEventListener('keydown', (e) => {
 //    5. requestAnimationFrame(gameLoop)
 // ============================================================
 function gameLoop(timestamp) {
-  if (gameOver) return;
+  if (gameOver) return;                                            // 게임 오버면 루프 종료
 
-  // TODO: 여기에 구현하세요
+  if (lastTime === 0) lastTime = timestamp;                        // 시작/재시작 직후 첫 프레임 기준 시각 설정
 
-  draw();  // 일단 매 프레임 draw 는 실행되도록 유지
-  requestAnimationFrame(gameLoop);
+  const deltaTime = timestamp - lastTime;                          // 마지막 하강 이후 경과 시간
+  if (deltaTime > dropInterval) {                                  // 하강 간격이 지났으면
+    if (!isCollision(currentPiece, 0, 1)) {                        // 아래가 비어 있으면
+      currentPiece.y += 1;                                         // 자동으로 한 칸 하강
+    } else {
+      lockPiece();                                                 // 닿았으면 고정·줄 제거·새 블록 생성
+    }
+    lastTime = timestamp;                                          // 마지막 하강 시각 갱신
+  }
+
+  draw();                                                          // 매 프레임 화면 갱신
+  if (gameOver) return;                                            // 이번 프레임에 게임 오버가 되면 다음 프레임 예약 안 함
+  rafId = requestAnimationFrame(gameLoop);                         // 다음 프레임 예약 (ID 저장)
 }
-
-// ============================================================
+//============================================================
 //  ■ UI 업데이트 헬퍼 — 이미 완성되어 있습니다
 // ============================================================
 function updateUI() {
